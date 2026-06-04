@@ -11,9 +11,18 @@
       </div>
     </div>
 
-    <div class="flex flex-col md:flex-row gap-4 mb-6">
-      <div class="flex-1">
-        <label class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2 block">Pilih Sektor</label>
+    <div v-if="currentPlayer?.isBot" class="bg-purple-900/20 border border-purple-500/25 rounded-2xl p-5 mb-6 flex items-center gap-4 animate-pulse">
+      <div class="text-3xl animate-bounce">🤖</div>
+      <div>
+        <h3 class="font-bold text-purple-300">{{ currentPlayer?.name }} sedang berpikir...</h3>
+        <p class="text-xs text-slate-400">Bot sedang menimbang apakah perlu menjual saham untuk mendapatkan koin.</p>
+      </div>
+    </div>
+
+    <div :class="currentPlayer?.isBot ? 'pointer-events-none opacity-40' : ''" class="flex-1 flex flex-col">
+      <div class="flex flex-col md:flex-row gap-4 mb-6">
+        <div class="flex-1">
+          <label class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2 block">Pilih Sektor</label>
         <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
           <button
             v-for="s in SECTOR_ORDER"
@@ -72,6 +81,7 @@
       >
         Lewati
       </button>
+    </div>
     </div>
   </div>
 </template>

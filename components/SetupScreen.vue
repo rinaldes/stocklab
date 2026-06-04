@@ -17,23 +17,32 @@
     <div class="glass-panel p-8 max-w-md w-full relative z-10 shadow-2xl">
       <div class="flex items-center justify-between mb-6">
         <h2 class="text-xl font-bold text-slate-200">Daftar Pemain</h2>
-        <span class="text-sm font-bold text-slate-500 bg-slate-800 px-3 py-1 rounded-full">{{ names.length }}/5</span>
+        <span class="text-sm font-bold text-slate-500 bg-slate-800 px-3 py-1 rounded-full">{{ players.length }}/5</span>
       </div>
 
       <TransitionGroup name="list" tag="div" class="flex flex-col gap-3 mb-4">
-        <div v-for="(name, i) in names" :key="i" class="flex items-center gap-3 group">
-          <div class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center font-bold text-slate-400 text-sm shrink-0">
+        <div v-for="(p, i) in players" :key="i" class="flex items-center gap-2.5 group">
+          <div class="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center font-bold text-slate-400 text-sm shrink-0">
             {{ i + 1 }}
           </div>
           <input
-            v-model="names[i]"
-            class="flex-1 bg-slate-800/50 border border-slate-700 rounded-xl px-4 py-3 text-white outline-none focus:border-blue-500 focus:bg-slate-800 transition-all"
+            v-model="p.name"
+            class="flex-1 min-w-0 bg-slate-800/50 border border-slate-700 rounded-xl px-4 h-12 text-white outline-none focus:border-blue-500 focus:bg-slate-800 transition-all"
             placeholder="Nama pemain"
           />
           <button
-            v-if="names.length > 2"
+            @click="p.isBot = !p.isBot"
+            class="h-12 px-3.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 shrink-0"
+            :class="p.isBot ? 'bg-purple-500/20 border-purple-500 text-purple-300' : 'bg-slate-800/30 border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-500'"
+            title="Toggle Bot"
+          >
+            <span>🤖</span>
+            <span>Bot</span>
+          </button>
+          <button
+            v-if="players.length > 2"
             @click="removePlayer(i)"
-            class="w-10 h-10 rounded-xl bg-red-500/10 text-red-400 flex items-center justify-center hover:bg-red-500 hover:text-white transition-all shrink-0"
+            class="w-12 h-12 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-center hover:bg-red-500 hover:text-white transition-all shrink-0"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
           </button>
@@ -41,7 +50,7 @@
       </TransitionGroup>
 
       <button
-        v-if="names.length < 5"
+        v-if="players.length < 5"
         @click="addPlayer"
         class="w-full py-3 border border-dashed border-slate-700 rounded-xl text-slate-500 hover:text-slate-300 hover:border-slate-500 hover:bg-slate-800/50 transition-all font-medium flex items-center justify-center gap-2"
       >
@@ -50,8 +59,8 @@
       </button>
 
       <button
-        :disabled="names.length < 2"
-        @click="$emit('start', names)"
+        :disabled="players.length < 2"
+        @click="$emit('start', players)"
         class="w-full mt-6 btn-success text-lg py-4 disabled:opacity-40 disabled:cursor-not-allowed"
       >
         MULAI PERMAINAN
@@ -65,17 +74,29 @@ import { ref } from 'vue'
 
 defineEmits(['start'])
 
-const names = ref(['Pemain 1', 'Pemain 2', 'Pemain 3'])
+interface PlayerSetup {
+  name: string
+  isBot: boolean
+}
+
+const players = ref<PlayerSetup[]>([
+  { name: 'Pemain 1', isBot: false },
+  { name: 'Pemain 2', isBot: false },
+  { name: 'Pemain 3', isBot: true }
+])
 
 function addPlayer() {
-  if (names.value.length < 5) {
-    names.value.push(`Pemain ${names.value.length + 1}`)
+  if (players.value.length < 5) {
+    players.value.push({
+      name: `Pemain ${players.value.length + 1}`,
+      isBot: false
+    })
   }
 }
 
 function removePlayer(idx: number) {
-  if (names.value.length > 2) {
-    names.value.splice(idx, 1)
+  if (players.value.length > 2) {
+    players.value.splice(idx, 1)
   }
 }
 </script>

@@ -1,4 +1,4 @@
-import { reactive, computed } from 'vue'
+import { reactive, computed, watch } from 'vue'
 
 // --- TYPES & CONSTANTS ---
 export type Sector = 'consumer' | 'tambang' | 'keuangan' | 'agrikultur'
@@ -35,6 +35,7 @@ export interface Player {
   debt: number
   stocks: Record<Sector, number>
   reksadana: number
+  isBot?: boolean
 }
 
 export interface GameState {
@@ -150,16 +151,22 @@ function createGame() {
   const currentPlayer = computed(() => state.players[state.currentPlayerIndex] || null)
   const reksadanaPrice = computed(() => Math.floor((state.stockPrices.tambang + state.stockPrices.keuangan) / 2))
 
-  function startGame(names: string[]) {
+  function startGame(playersSetup: { name: string, isBot?: boolean }[] | string[]) {
     _cardId = 0
     state.phase = 'bidding'
     state.round = 1
     state.currentPlayerIndex = 0
-    state.players = names.map((n, i) => ({
-      id: i, name: n, coins: 15, orderCard: i + 1, debt: 0,
-      stocks: { consumer: 0, tambang: 0, keuangan: 0, agrikultur: 0 },
-      reksadana: 0
-    }))
+    state.players = playersSetup.map((p, i) => {
+      const isObj = typeof p === 'object' && p !== null
+      const name = isObj ? p.name : p
+      const isBot = isObj ? !!p.isBot : false
+      return {
+        id: i, name, coins: 15, orderCard: i + 1, debt: 0,
+        stocks: { consumer: 0, tambang: 0, keuangan: 0, agrikultur: 0 },
+        reksadana: 0,
+        isBot
+      }
+    })
     state.stockPrices = { consumer: 5, tambang: 5, keuangan: 5, agrikultur: 5 }
     state.splitTokens = { consumer: 0, tambang: 0, keuangan: 0, agrikultur: 0 }
     state.economicDecks = buildEconomicDecks()
@@ -482,6 +489,153 @@ function createGame() {
     })
     state.pendingAction = { step: 'ECONOMY_REVEAL', drawn }
   }
+
+  let botRunning = false
+  async function handleBotTurn() {
+    if (botRunning) return
+    const p = currentPlayer.value
+    if (!p || !p.isBot || state.phase === 'setup' || state.phase === 'end' || state.phase === 'economy') return
+
+    botRunning = true
+    try {
+      await new Promise(resolve => setTimeout(resolve, 1500))
+      
+      // If bot has < 3 coins, automatically take debt up to a reasonable limit
+      if (p.coins < 3 && p.debt < 3) {
+        takeDebt(p.id)
+        await new Promise(resolve => setTimeout(resolve, 1000))
+        // Re-verify that state is still valid and player hasn't changed
+        if (currentPlayer.value?.id !== p.id || state.phase === 'setup' || state.phase === 'end' || state.phase === 'economy') {
+          return
+        }
+      }
+
+      if (state.phase === 'bidding') {
+        const maxBid = Math.max(0, p.coins)
+        const bid = maxBid > 0 ? Math.floor(Math.random() * Math.min(3, maxBid)) + 1 : 0
+        submitBid(p.id, bid)
+      } else if (state.phase === 'action') {
+        if (!state.pendingAction) {
+          if (state.currentActionCards.length === 0) return
+          const card = state.currentActionCards[Math.floor(Math.random() * state.currentActionCards.length)]
+          selectAction(card)
+        } else {
+          const pa = state.pendingAction
+          if (pa.step === 'CHOOSE_USE') {
+            const card = pa.card
+            const isActionCard = ['quickbuy', 'akuisisi', 'trading_fee', 'rumor', 'info_bursa'].includes(card.type)
+            if (isActionCard && Math.random() < 0.85) {
+              activateAction(card)
+            } else {
+              saveAction(card)
+            }
+          } else if (pa.step === 'QUICKBUY_SELECT') {
+            const card = pa.card
+            const avail = state.currentActionCards.filter(c => c.id !== card.id)
+            const maxSel = Math.min(2, avail.length)
+            const selected = shuffle(avail).slice(0, maxSel).map(c => c.id)
+            submitQuickbuy(selected, card)
+          } else if (pa.step === 'AKUISISI_FORM') {
+            const card = pa.card
+            const validOptions: { targetId: number, sector: string }[] = []
+            const others = state.players.filter(x => x.id !== p.id)
+            
+            const sectorsToCheck = [...SECTOR_ORDER, 'reksadana']
+            others.forEach(t => {
+              sectorsToCheck.forEach(sec => {
+                let isValid = false
+                if (sec === 'reksadana') {
+                  isValid = t.reksadana > 0
+                } else {
+                  isValid = t.stocks[sec as Sector] > 0 && p.stocks[sec as Sector] >= t.stocks[sec as Sector]
+                }
+                if (isValid) {
+                  validOptions.push({ targetId: t.id, sector: sec })
+                }
+              })
+            })
+
+            if (validOptions.length > 0) {
+              const choice = validOptions[Math.floor(Math.random() * validOptions.length)]
+              submitAkuisisi(choice.targetId, choice.sector, card)
+            } else {
+              state.log.push(`🤖 [Bot] ${p.name} tidak menemukan target akuisisi valid, menyimpan saham.`)
+              saveAction(card)
+            }
+          } else if (pa.step === 'TRADING_FEE_FORM') {
+            const card = pa.card
+            let bestSector = 'reksadana'
+            let maxHoldings = p.reksadana
+            SECTOR_ORDER.forEach(sec => {
+              if (p.stocks[sec] > maxHoldings) {
+                maxHoldings = p.stocks[sec]
+                bestSector = sec
+              }
+            })
+            if (maxHoldings > 0) {
+              submitTradingFee(bestSector, card)
+            } else {
+              saveAction(card)
+            }
+          } else if (pa.step === 'RUMOR_FORM') {
+            const card = pa.card
+            const validRumors: { sector: Sector, delta: number }[] = []
+            SECTOR_ORDER.forEach(sec => {
+              const steps = SECTORS[sec].steps
+              const idx = steps.indexOf(state.stockPrices[sec])
+              for (const v of [-2, -1, 1, 2]) {
+                if (idx + v >= 0 && idx + v < steps.length) {
+                  validRumors.push({ sector: sec, delta: v })
+                }
+              }
+            })
+            if (validRumors.length > 0) {
+              const choice = validRumors[Math.floor(Math.random() * validRumors.length)]
+              submitRumor(choice.sector, choice.delta, card)
+            } else {
+              saveAction(card)
+            }
+          } else if (pa.step === 'INFO_BURSA_FORM') {
+            const card = pa.card
+            const secs = shuffle([...SECTOR_ORDER]).slice(0, 2)
+            submitInfoBursa(secs, card)
+          } else if (pa.step === 'INFO_BURSA_REVEAL') {
+            closeInfoBursa()
+          }
+        }
+      } else if (state.phase === 'sell') {
+        const sellCandidates: { sector: string, amount: number, value: number }[] = []
+        SECTOR_ORDER.forEach(sec => {
+          const qty = p.stocks[sec]
+          if (qty > 0 && (state.stockPrices[sec] >= 7 || p.debt > 0)) {
+            sellCandidates.push({ sector: sec, amount: qty, value: qty * state.stockPrices[sec] })
+          }
+        })
+        if (p.reksadana > 0 && (reksadanaPrice.value >= 7 || p.debt > 0)) {
+          sellCandidates.push({ sector: 'reksadana', amount: p.reksadana, value: p.reksadana * reksadanaPrice.value })
+        }
+
+        if (sellCandidates.length > 0) {
+          const choice = sellCandidates.sort((a, b) => b.value - a.value)[0]
+          sellStock(choice.sector, choice.amount)
+        } else {
+          passSell()
+        }
+      }
+    } catch (e) {
+      console.error('Error running bot turn:', e)
+    } finally {
+      botRunning = false
+    }
+  }
+
+  watch(
+    [() => state.currentPlayerIndex, () => state.phase, () => state.pendingAction],
+    () => {
+      handleBotTurn()
+    },
+    { immediate: true }
+  )
 
   return {
     state,

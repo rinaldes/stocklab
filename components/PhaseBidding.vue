@@ -1,6 +1,14 @@
 <template>
   <div class="glass-panel p-10 flex flex-col items-center justify-center h-full animate-slide-up">
-    <div v-if="!ready" class="text-center">
+    <div v-if="player?.isBot" class="text-center py-6">
+      <div class="w-20 h-20 bg-purple-500/10 border-2 border-purple-500/20 rounded-full flex items-center justify-center mx-auto mb-6 animate-pulse">
+        <span class="text-4xl animate-bounce">🤖</span>
+      </div>
+      <h2 class="text-3xl mb-2 text-purple-300"><span class="font-bold">{{ player.name }}</span> (Bot)</h2>
+      <p class="text-slate-400 mb-8 max-w-md">Sedang menganalisis pasar saham dan menentukan koin lelang...</p>
+    </div>
+
+    <div v-else-if="!ready" class="text-center">
       <div class="w-20 h-20 bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-6">
         <span class="text-4xl">👤</span>
       </div>

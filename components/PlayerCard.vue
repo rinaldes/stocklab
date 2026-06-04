@@ -12,7 +12,10 @@
           {{ player.orderCard }}
         </div>
         <div>
-          <div class="font-bold text-lg text-slate-200">{{ player.name }}</div>
+          <div class="font-bold text-lg text-slate-200 flex items-center gap-1.5">
+            {{ player.name }}
+            <span v-if="player.isBot" class="text-[10px] bg-purple-500/20 text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/30 uppercase tracking-widest font-black">Bot</span>
+          </div>
           <div v-if="isTurn" class="text-xs text-green-400 font-bold uppercase tracking-wider flex items-center gap-1">
             <span class="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
             Giliran

@@ -11,7 +11,18 @@
       </div>
     </div>
 
-    <div class="flex gap-4 overflow-x-auto pb-4 custom-scrollbar flex-1 items-start">
+    <div v-if="currentPlayer?.isBot" class="bg-purple-900/20 border border-purple-500/25 rounded-2xl p-5 mb-6 flex items-center gap-4 animate-pulse">
+      <div class="text-3xl animate-bounce">🤖</div>
+      <div>
+        <h3 class="font-bold text-purple-300">{{ currentPlayer?.name }} sedang berpikir...</h3>
+        <p class="text-xs text-slate-400">Bot sedang memilih kartu aksi terbaik dan mengevaluasi taktik.</p>
+      </div>
+    </div>
+
+    <div 
+      class="flex gap-4 overflow-x-auto pb-4 custom-scrollbar flex-1 items-start relative"
+      :class="currentPlayer?.isBot ? 'pointer-events-none opacity-50' : ''"
+    >
       <div
         v-for="card in state.currentActionCards"
         :key="card.id"

@@ -1,7 +1,20 @@
 <template>
   <Transition name="modal">
-    <div v-if="state.pendingAction" class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div 
+      v-if="state.pendingAction" 
+      class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+      :class="currentPlayer?.isBot && state.phase !== 'economy' ? 'pointer-events-none' : ''"
+    >
       <div class="bg-slate-900 p-8 rounded-3xl max-w-lg w-full border border-slate-700 shadow-2xl animate-scale-in">
+
+        <!-- Bot Thinking Banner in Modal -->
+        <div v-if="currentPlayer?.isBot && state.phase !== 'economy'" class="bg-purple-900/20 border border-purple-500/25 rounded-2xl p-4 mb-6 flex items-center gap-3 animate-pulse">
+          <div class="text-2xl animate-bounce">🤖</div>
+          <div class="text-left">
+            <h4 class="font-bold text-purple-300 text-sm">{{ currentPlayer?.name }} sedang memproses...</h4>
+            <p class="text-xs text-slate-400">Bot sedang menentukan detail pilihan aksi pada modal ini.</p>
+          </div>
+        </div>
 
         <!-- CHOOSE_USE -->
         <template v-if="pa.step === 'CHOOSE_USE'">
