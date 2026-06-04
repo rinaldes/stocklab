@@ -1,5 +1,5 @@
 <template>
-  <div class="glass-panel p-6 h-full flex flex-col animate-slide-up">
+  <div class="glass-panel p-6 h-fit flex flex-col animate-slide-up">
     <div class="flex justify-between items-center mb-6">
       <h2 class="text-2xl font-bold text-slate-200 flex items-center gap-2">
         <svg class="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
@@ -27,7 +27,7 @@
         v-for="card in state.currentActionCards"
         :key="card.id"
         @click="selectAction(card)"
-        class="action-card shrink-0 w-[180px] h-[260px]"
+        class="action-card mt-2 shrink-0 w-[180px] h-[260px]"
       >
         <div class="absolute top-0 left-0 w-full h-1" :class="getSectorColor(card.sector)" />
         <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">{{ card.sector }}</div>

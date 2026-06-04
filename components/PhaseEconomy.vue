@@ -1,5 +1,5 @@
 <template>
-  <div class="glass-panel p-10 flex flex-col items-center justify-center h-full animate-slide-up text-center">
+  <div class="glass-panel p-10 flex flex-col items-center justify-center h-fit animate-slide-up text-center">
     <div class="w-24 h-24 bg-gradient-to-br from-red-500 to-rose-600 rounded-full flex items-center justify-center mb-6 shadow-lg shadow-red-500/20 animate-pulse-slow">
       <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
     </div>

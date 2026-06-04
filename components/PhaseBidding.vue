@@ -1,5 +1,5 @@
 <template>
-  <div class="glass-panel p-10 flex flex-col items-center justify-center h-full animate-slide-up">
+  <div class="glass-panel p-10 flex flex-col items-center justify-center h-fit animate-slide-up">
     <div v-if="player?.isBot" class="text-center py-6">
       <div class="w-20 h-20 bg-purple-500/10 border-2 border-purple-500/20 rounded-full flex items-center justify-center mx-auto mb-6 animate-pulse">
         <span class="text-4xl animate-bounce">🤖</span>
