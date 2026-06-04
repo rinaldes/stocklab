@@ -1,0 +1,519 @@
+import { reactive, computed } from 'vue'
+
+// --- TYPES & CONSTANTS ---
+export type Sector = 'consumer' | 'tambang' | 'keuangan' | 'agrikultur'
+export const SECTOR_ORDER: Sector[] = ['consumer', 'tambang', 'keuangan', 'agrikultur']
+
+export interface SectorDef {
+  key: Sector
+  name: string
+  color: string
+  text: string
+  steps: number[]
+  defaultPrice: number
+}
+
+export const SECTORS: Record<Sector, SectorDef> = {
+  consumer: { key: 'consumer', name: 'Consumer', color: 'bg-blue-600', text: 'text-white', steps: [1, 2, 3, 4, 5, 6, 7, 8], defaultPrice: 5 },
+  tambang: { key: 'tambang', name: 'Tambang', color: 'bg-red-600', text: 'text-white', steps: [2, 3, 5, 6, 8, 9], defaultPrice: 5 },
+  keuangan: { key: 'keuangan', name: 'Keuangan', color: 'bg-yellow-500', text: 'text-black', steps: [1, 3, 4, 5, 6, 7, 9], defaultPrice: 5 },
+  agrikultur: { key: 'agrikultur', name: 'Agrikultur', color: 'bg-green-600', text: 'text-white', steps: [1, 2, 4, 5, 6, 8, 9], defaultPrice: 5 },
+}
+
+export const SECTOR_META: Record<Sector, { bg: string; border: string; text: string; glow: string; light: string; icon: string }> = {
+  consumer: { bg: 'bg-blue-600', border: 'border-blue-500', text: 'text-blue-400', glow: 'shadow-blue-500/20', light: 'bg-blue-500/10', icon: '🛒' },
+  tambang: { bg: 'bg-red-600', border: 'border-red-500', text: 'text-red-400', glow: 'shadow-red-500/20', light: 'bg-red-500/10', icon: '⛏️' },
+  keuangan: { bg: 'bg-yellow-500', border: 'border-yellow-400', text: 'text-yellow-400', glow: 'shadow-yellow-500/20', light: 'bg-yellow-500/10', icon: '🏦' },
+  agrikultur: { bg: 'bg-green-600', border: 'border-green-500', text: 'text-green-400', glow: 'shadow-green-500/20', light: 'bg-green-500/10', icon: '🌾' },
+}
+
+export interface Player {
+  id: number
+  name: string
+  coins: number
+  orderCard: number
+  debt: number
+  stocks: Record<Sector, number>
+  reksadana: number
+}
+
+export interface GameState {
+  phase: string
+  round: number
+  currentPlayerIndex: number
+  players: Player[]
+  stockPrices: Record<Sector, number>
+  splitTokens: Record<Sector, number>
+  economicDecks: Record<Sector, any[]>
+  actionDeck: any[]
+  currentActionCards: any[]
+  bidding: Record<number, number>
+  pendingAction: any
+  log: string[]
+}
+
+let _cardId = 0
+const uid = () => `c_${++_cardId}`
+
+const SPECIAL_ECONOMIC_CARDS = [
+  { type: 'resesi', name: 'Resesi', description: 'Terapkan efek ini sebelum kartu lainnya. Semua saham di atas harga awal turun 1 poin.' },
+  { type: 'world_oil', name: 'World Oil Regulation', description: 'Tukar posisi kartu ini dengan kartu ekonomi di sektor Tambang. Saham Tambang naik 1 poin.' },
+  { type: 'pajak_jalan', name: 'Pajak Jalan', description: 'Semua pemain membayar koin sesuai nomor urutan yang dimiliki.' },
+  { type: 'restrukturisasi', name: 'Restrukturisasi Ekonomi', description: 'Kembalikan semua harga saham ke harga awal. Batalkan efek kartu lain.' },
+  { type: 'extra_fee', name: 'Extra Fee', description: 'Semua pemain membayar 1 koin per kartu saham sektor ini yang dimiliki.' },
+  { type: 'tax_amnesty', name: 'Tax Amnesty', description: 'Saham sektor ini naik 1 poin. Semua saham sektor lain naik 1 poin.' },
+  { type: 'buyback', name: 'Buyback', description: 'Saham naik 1 poin. Semua pemilik harus menjualnya sekarang, lalu harga kembali ke awal.' },
+  { type: 'penerbitan_saham', name: 'Penerbitan Saham Baru', description: 'Saham turun 1 poin. Semua pemilik mendapat 1 saham tambahan.' },
+  { type: 'merger', name: 'Merger', description: 'Saham sektor ini dipengaruhi oleh kartu ekonomi di sebelah kanannya.' },
+  { type: 'stimulus_ekonomi', name: 'Stimulus Ekonomi', description: 'Terapkan efek ini setelah kartu lainnya. Semua saham di bawah harga awal naik 1 poin.' },
+]
+
+const NORMAL_ECONOMIC = [
+  { type: 'sideways', name: 'Sideways', description: 'Saham sektor ini tidak bergerak.', count: 3, color: 'blue' },
+  { type: 'naik', name: 'Naik', description: 'Saham sektor ini naik 1 poin.', count: 5, color: 'green' },
+  { type: 'dividen', name: 'Dividen', description: 'Semua pemain mendapat 1 koin per lembar saham ini.', count: 5, color: 'blue' },
+  { type: 'melaju', name: 'Melaju', description: 'Saham sektor ini naik 2 poin.', count: 3, color: 'green' },
+  { type: 'terjun', name: 'Terjun', description: 'Saham sektor ini turun 2 poin.', count: 4, color: 'red' },
+  { type: 'anjlok', name: 'Anjlok', description: 'Saham sektor ini turun 1 poin.', count: 5, color: 'red' },
+  { type: 'boom', name: 'Boom', description: 'Saham sektor ini naik 3 poin.', count: 1, color: 'green' },
+]
+
+function shuffle(array: any[]) {
+  const arr = [...array]
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+function buildEconomicDecks() {
+  const specials = shuffle(SPECIAL_ECONOMIC_CARDS.map(s => ({ id: uid(), ...s, isSpecial: true, color: 'purple' })))
+  const normals: any[] = []
+  NORMAL_ECONOMIC.forEach(n => {
+    for (let i = 0; i < n.count; i++) normals.push({ id: uid(), ...n, isSpecial: false })
+  })
+  const allNormals = shuffle(normals)
+
+  const decks: Record<Sector, any[]> = { consumer: [], tambang: [], keuangan: [], agrikultur: [] }
+  const specialCounts = shuffle([3, 3, 2, 2])
+
+  SECTOR_ORDER.forEach((sec, i) => {
+    const sCards = specials.splice(0, specialCounts[i]).map(c => ({ ...c, sector: sec }))
+    const nCards = allNormals.splice(0, 6 - specialCounts[i]).map(c => ({ ...c, sector: sec }))
+    decks[sec] = shuffle([...sCards, ...nCards])
+  })
+  return decks
+}
+
+function buildActionDeck() {
+  const cards: any[] = []
+  const add = (type: string, name: string, sector: string, desc: string, count: number) => {
+    for (let i = 0; i < count; i++) cards.push({ id: uid(), type, name, sector, description: desc })
+  }
+
+  SECTOR_ORDER.forEach(sec => add('quickbuy', 'Quick Buy', sec, 'Ambil & simpan 2 kartu sekaligus. Giliran berakhir.', 1))
+  add('quickbuy', 'Quick Buy', 'reksadana', 'Ambil & simpan 2 kartu sekaligus. Giliran berakhir.', 4)
+
+  SECTOR_ORDER.forEach(sec => add('akuisisi', 'Akuisisi', sec, 'Ambil 1 saham pemain lain. Syarat: Anda punya >= saham tersebut.', 2))
+  add('akuisisi', 'Akuisisi', 'reksadana', 'Ambil 1 reksa dana pemain lain.', 2)
+
+  SECTOR_ORDER.forEach(sec => add('trading_fee', 'Trading Fee', sec, 'Bayar 1 koin/lembar, lalu jual semua saham ini.', 2))
+  add('trading_fee', 'Trading Fee', 'reksadana', 'Bayar 1 koin/lembar, lalu jual semua reksa dana.', 4)
+
+  SECTOR_ORDER.forEach(sec => add('rumor', 'Rumor', sec, 'Naik/turun saham ini s/d 2 poin (tanpa crash/split).', 3))
+  add('rumor', 'Rumor', 'reksadana', 'Naik/turun reksa dana s/d 2 poin.', 2)
+
+  SECTOR_ORDER.forEach(sec => add('info_bursa', 'Info Bursa', sec, 'Lihat kartu ekonomi teratas dari 2 saham, dapat +2 koin.', 4))
+  return shuffle(cards)
+}
+
+// --- SINGLETON INSTANCE ---
+let gameInstance: ReturnType<typeof createGame> | null = null
+
+function createGame() {
+  const state = reactive<GameState>({
+    phase: 'setup',
+    round: 1,
+    currentPlayerIndex: 0,
+    players: [],
+    stockPrices: { consumer: 5, tambang: 5, keuangan: 5, agrikultur: 5 },
+    splitTokens: { consumer: 0, tambang: 0, keuangan: 0, agrikultur: 0 },
+    economicDecks: { consumer: [], tambang: [], keuangan: [], agrikultur: [] },
+    actionDeck: [],
+    currentActionCards: [],
+    bidding: {},
+    pendingAction: null,
+    log: []
+  })
+
+  const currentPlayer = computed(() => state.players[state.currentPlayerIndex] || null)
+  const reksadanaPrice = computed(() => Math.floor((state.stockPrices.tambang + state.stockPrices.keuangan) / 2))
+
+  function startGame(names: string[]) {
+    _cardId = 0
+    state.phase = 'bidding'
+    state.round = 1
+    state.currentPlayerIndex = 0
+    state.players = names.map((n, i) => ({
+      id: i, name: n, coins: 15, orderCard: i + 1, debt: 0,
+      stocks: { consumer: 0, tambang: 0, keuangan: 0, agrikultur: 0 },
+      reksadana: 0
+    }))
+    state.stockPrices = { consumer: 5, tambang: 5, keuangan: 5, agrikultur: 5 }
+    state.splitTokens = { consumer: 0, tambang: 0, keuangan: 0, agrikultur: 0 }
+    state.economicDecks = buildEconomicDecks()
+    state.actionDeck = buildActionDeck()
+    state.currentActionCards = []
+    state.bidding = {}
+    state.pendingAction = null
+    state.log = ['🎮 Permainan dimulai! Masuk ke Fase Bidding.']
+  }
+
+  function advanceActionTurn() {
+    if (state.currentActionCards.length === 0) {
+      state.phase = 'sell'
+      state.currentPlayerIndex = 0
+      state.log.push('🏪 Fase Aksi selesai. Masuk ke Fase Jual.')
+    } else {
+      state.currentPlayerIndex = (state.currentPlayerIndex + 1) % state.players.length
+    }
+  }
+
+  function advanceSellTurn() {
+    if (state.currentPlayerIndex >= state.players.length - 1) {
+      state.phase = 'economy'
+      state.log.push('📈 Fase Jual selesai. Masuk ke Fase Ekonomi.')
+    } else {
+      state.currentPlayerIndex++
+    }
+  }
+
+  function applyPriceChange(sector: Sector, delta: number) {
+    const steps = SECTORS[sector].steps
+    let idx = steps.indexOf(state.stockPrices[sector])
+    let remaining = Math.abs(delta)
+    const dir = delta > 0 ? 1 : -1
+
+    while (remaining > 0) {
+      idx += dir
+      if (idx < 0) {
+        state.log.push(`💀 CRASH ${SECTORS[sector].name}! Semua kartu kembali ke bank.`)
+        state.players.forEach(p => p.stocks[sector] = 0)
+        state.stockPrices[sector] = 5
+        idx = steps.indexOf(5)
+      } else if (idx >= steps.length) {
+        state.log.push(`✂️ SPLIT ${SECTORS[sector].name}! Semua saham digandakan.`)
+        state.players.forEach(p => { p.stocks[sector] *= 2 })
+        state.splitTokens[sector] = (state.splitTokens[sector] || 0) + 1
+        state.stockPrices[sector] = 5
+        idx = steps.indexOf(5)
+      } else {
+        state.stockPrices[sector] = steps[idx]
+      }
+      remaining--
+    }
+  }
+
+  function applyEcoEffect(sector: Sector, card: any) {
+    state.log.push(`▶️ ${SECTORS[sector].name}: ${card.name}`)
+    switch (card.type) {
+      case 'naik': applyPriceChange(sector, 1); break
+      case 'melaju': applyPriceChange(sector, 2); break
+      case 'boom': applyPriceChange(sector, 3); break
+      case 'anjlok': applyPriceChange(sector, -1); break
+      case 'terjun': applyPriceChange(sector, -2); break
+      case 'dividen':
+        state.players.forEach(p => { p.coins += p.stocks[sector] })
+        break
+      case 'extra_fee':
+        state.players.forEach(p => { p.coins = Math.max(0, p.coins - p.stocks[sector]) })
+        break
+      case 'tax_amnesty':
+        applyPriceChange(sector, 1)
+        SECTOR_ORDER.forEach(sec => { if (sec !== sector) applyPriceChange(sec, 1) })
+        break
+      case 'buyback':
+        applyPriceChange(sector, 1)
+        state.players.forEach(p => {
+          p.coins += p.stocks[sector] * state.stockPrices[sector]
+          p.stocks[sector] = 0
+        })
+        state.stockPrices[sector] = 5
+        break
+      case 'penerbitan_saham':
+        applyPriceChange(sector, -1)
+        state.players.forEach(p => { if (p.stocks[sector] > 0) p.stocks[sector] += 1 })
+        break
+      case 'pajak_jalan':
+        state.players.forEach(p => { p.coins = Math.max(0, p.coins - p.orderCard) })
+        break
+      default: break
+    }
+  }
+
+  function applyEconomyEvents(drawn: any[]) {
+    state.pendingAction = null
+
+    const oilIdx = drawn.findIndex(d => d.card.type === 'world_oil')
+    if (oilIdx !== -1) {
+      const tIdx = drawn.findIndex(d => d.sector === 'tambang')
+      if (tIdx !== -1) {
+        const temp = drawn[tIdx].card
+        drawn[tIdx].card = drawn[oilIdx].card
+        drawn[oilIdx].card = temp
+        state.log.push(`🛢️ World Oil: Mengambil alih efek kartu sektor Tambang.`)
+        applyPriceChange('tambang', 1)
+      }
+    }
+
+    if (drawn.some(d => d.card.type === 'resesi')) {
+      state.log.push('🔴 Resesi! Semua saham > 5 turun 1 poin.')
+      SECTOR_ORDER.forEach(sec => { if (state.stockPrices[sec] > 5) applyPriceChange(sec, -1) })
+    }
+
+    const rests = drawn.find(d => d.card.type === 'restrukturisasi')
+    if (rests) {
+      state.log.push('⚖️ Restrukturisasi! Semua harga kembali ke 5 (Batal efek lain).')
+      SECTOR_ORDER.forEach(sec => state.stockPrices[sec] = 5)
+    } else {
+      const merger = drawn.find(d => d.card.type === 'merger')
+      if (merger) {
+        const mIdx = SECTOR_ORDER.indexOf(merger.sector)
+        const nIdx = mIdx === 3 ? 2 : mIdx + 1
+        const nCard = drawn.find(d => d.sector === SECTOR_ORDER[nIdx])?.card
+        if (nCard) {
+          state.log.push(`🔀 Merger: Sektor ${merger.sector} meniru efek ${nCard.name}.`)
+          applyEcoEffect(merger.sector, nCard)
+        }
+      }
+      drawn.forEach(d => {
+        if (!['resesi', 'restrukturisasi', 'merger', 'stimulus_ekonomi'].includes(d.card.type)) {
+          applyEcoEffect(d.sector, d.card)
+        }
+      })
+    }
+
+    if (drawn.some(d => d.card.type === 'stimulus_ekonomi')) {
+      state.log.push('🟢 Stimulus! Semua saham < 5 naik 1 poin.')
+      SECTOR_ORDER.forEach(sec => { if (state.stockPrices[sec] < 5) applyPriceChange(sec, 1) })
+    }
+
+    const totalCards = SECTOR_ORDER.reduce((acc, sec) => acc + state.economicDecks[sec].length, 0)
+    if (totalCards === 0) {
+      state.phase = 'end'
+    } else {
+      state.phase = 'bidding'
+      state.round++
+      state.bidding = {}
+      state.currentPlayerIndex = 0
+    }
+  }
+
+  // --- ACTIONS ---
+  function submitBid(playerId: number, amount: number) {
+    state.bidding[playerId] = amount
+    const nextIdx = state.currentPlayerIndex + 1
+
+    if (nextIdx >= state.players.length) {
+      const sorted = [...state.players].sort((a, b) => {
+        const bidA = state.bidding[a.id] || 0
+        const bidB = state.bidding[b.id] || 0
+        if (bidB !== bidA) return bidB - bidA
+        return a.orderCard - b.orderCard
+      })
+
+      sorted.forEach((p, i) => {
+        const sp = state.players.find(x => x.id === p.id)!
+        sp.coins = Math.max(0, sp.coins - (state.bidding[p.id] || 0))
+        sp.orderCard = i + 1
+      })
+
+      state.players = [...state.players].sort((a, b) => a.orderCard - b.orderCard)
+      state.currentActionCards = state.actionDeck.splice(0, state.players.length * 2)
+      state.phase = 'action'
+      state.currentPlayerIndex = 0
+      state.log.push(`📋 Bidding selesai. ${sorted[0].name} menjadi urutan 1.`)
+    } else {
+      state.currentPlayerIndex = nextIdx
+    }
+  }
+
+  function takeDebt(playerId: number) {
+    const p = state.players.find(p => p.id === playerId)!
+    p.coins += 10
+    p.debt += 1
+    state.log.push(`💳 ${p.name} mengambil Utang (+10 koin).`)
+  }
+
+  function selectAction(card: any) {
+    state.pendingAction = { step: 'CHOOSE_USE', card }
+  }
+
+  function cancelAction() {
+    state.pendingAction = null
+  }
+
+  function updatePending(payload: any) {
+    state.pendingAction = payload
+  }
+
+  function saveAction(card: any) {
+    const p = state.players[state.currentPlayerIndex]
+    if (card.sector === 'reksadana') p.reksadana++
+    else p.stocks[card.sector]++
+    state.currentActionCards = state.currentActionCards.filter(c => c.id !== card.id)
+    state.log.push(`📦 ${p.name} menyimpan saham ${card.sector}.`)
+    state.pendingAction = null
+    advanceActionTurn()
+  }
+
+  function activateAction(card: any) {
+    const stepMap: Record<string, string> = {
+      'quickbuy': 'QUICKBUY_SELECT',
+      'akuisisi': 'AKUISISI_FORM',
+      'trading_fee': 'TRADING_FEE_FORM',
+      'rumor': 'RUMOR_FORM',
+      'info_bursa': 'INFO_BURSA_FORM'
+    }
+    state.pendingAction = { step: stepMap[card.type], card, selected: [] }
+  }
+
+  function submitQuickbuy(selected: string[], card: any) {
+    const p = state.players[state.currentPlayerIndex]
+    selected.forEach(cid => {
+      const c = state.currentActionCards.find(c => c.id === cid)
+      if (c) {
+        if (c.sector === 'reksadana') p.reksadana++
+        else p.stocks[c.sector]++
+        state.currentActionCards = state.currentActionCards.filter(x => x.id !== cid)
+      }
+    })
+    state.currentActionCards = state.currentActionCards.filter(c => c.id !== card.id)
+    state.log.push(`⚡ ${p.name} Quick Buy: mengambil ${selected.length} saham.`)
+    state.pendingAction = null
+    advanceActionTurn()
+  }
+
+  function submitAkuisisi(targetId: number, sector: string, card: any) {
+    const p = state.players[state.currentPlayerIndex]
+    const t = state.players.find(x => x.id === targetId)!
+
+    if (sector === 'reksadana') {
+      t.reksadana--
+      p.reksadana++
+      t.coins += Math.floor(reksadanaPrice.value / 2)
+    } else {
+      t.stocks[sector as Sector]--
+      p.stocks[sector as Sector]++
+      t.coins += Math.floor(state.stockPrices[sector as Sector] / 2)
+    }
+    state.currentActionCards = state.currentActionCards.filter(c => c.id !== card.id)
+    state.log.push(`🤝 ${p.name} mengakuisisi ${sector} milik ${t.name}.`)
+    state.pendingAction = null
+    advanceActionTurn()
+  }
+
+  function submitTradingFee(sector: string, card: any) {
+    const p = state.players[state.currentPlayerIndex]
+    const count = sector === 'reksadana' ? p.reksadana : p.stocks[sector as Sector]
+
+    p.coins = Math.max(0, p.coins - count)
+    p.coins += count * (sector === 'reksadana' ? reksadanaPrice.value : state.stockPrices[sector as Sector])
+
+    if (sector === 'reksadana') p.reksadana = 0
+    else p.stocks[sector as Sector] = 0
+
+    state.currentActionCards = state.currentActionCards.filter(c => c.id !== card.id)
+    state.log.push(`💸 ${p.name} Trading Fee: Jual semua ${sector}.`)
+    state.pendingAction = null
+    advanceActionTurn()
+  }
+
+  function submitRumor(sector: string, delta: number, card: any) {
+    const steps = SECTORS[sector as Sector].steps
+    const newIdx = steps.indexOf(state.stockPrices[sector as Sector]) + delta
+    state.stockPrices[sector as Sector] = steps[newIdx]
+    state.currentActionCards = state.currentActionCards.filter(c => c.id !== card.id)
+    state.log.push(`📢 ${state.players[state.currentPlayerIndex].name} Rumor: ${sector} berubah menjadi ${steps[newIdx]}.`)
+    state.pendingAction = null
+    advanceActionTurn()
+  }
+
+  function submitInfoBursa(sectors: string[], card: any) {
+    state.players[state.currentPlayerIndex].coins += 2
+    state.currentActionCards = state.currentActionCards.filter(c => c.id !== card.id)
+    state.log.push(`🔍 ${state.players[state.currentPlayerIndex].name} Info Bursa: +2 koin dan bocoran kartu.`)
+    state.pendingAction = {
+      step: 'INFO_BURSA_REVEAL',
+      cards: sectors.map(sec => state.economicDecks[sec as Sector][0])
+    }
+  }
+
+  function closeInfoBursa() {
+    state.pendingAction = null
+    advanceActionTurn()
+  }
+
+  function sellStock(sector: string, amount: number) {
+    const p = state.players[state.currentPlayerIndex]
+    if (sector === 'reksadana') {
+      p.reksadana -= amount
+      p.coins += amount * reksadanaPrice.value
+    } else {
+      p.stocks[sector as Sector] -= amount
+      p.coins += amount * state.stockPrices[sector as Sector]
+    }
+    state.log.push(`💰 ${p.name} menjual ${amount} ${sector}.`)
+    advanceSellTurn()
+  }
+
+  function passSell() {
+    state.log.push(`⏭️ ${state.players[state.currentPlayerIndex].name} tidak menjual saham.`)
+    advanceSellTurn()
+  }
+
+  function prepareEconomy() {
+    const drawn: any[] = []
+    SECTOR_ORDER.forEach(sec => {
+      if (state.economicDecks[sec].length > 0) {
+        drawn.push({ sector: sec, card: state.economicDecks[sec].shift() })
+      }
+    })
+    state.pendingAction = { step: 'ECONOMY_REVEAL', drawn }
+  }
+
+  return {
+    state,
+    currentPlayer,
+    reksadanaPrice,
+    startGame,
+    submitBid,
+    takeDebt,
+    selectAction,
+    cancelAction,
+    updatePending,
+    saveAction,
+    activateAction,
+    submitQuickbuy,
+    submitAkuisisi,
+    submitTradingFee,
+    submitRumor,
+    submitInfoBursa,
+    closeInfoBursa,
+    sellStock,
+    passSell,
+    prepareEconomy,
+    applyEconomyEvents,
+    SECTOR_ORDER,
+    SECTORS,
+    SECTOR_META,
+  }
+}
+
+export const useGame = () => {
+  if (!gameInstance) {
+    gameInstance = createGame()
+  }
+  return gameInstance
+}
