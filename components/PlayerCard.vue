@@ -24,7 +24,7 @@
       </div>
       <div class="flex items-center gap-2 bg-yellow-500/10 border border-yellow-500/20 px-4 py-2 rounded-xl">
         <span class="text-lg">🪙</span>
-        <span class="font-black text-xl text-yellow-400">{{ player.coins }}</span>
+        <span class="font-black text-xl text-yellow-400">{{ isTurn ? player.coins : '?' }}</span>
       </div>
     </div>
 

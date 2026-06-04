@@ -171,7 +171,7 @@ function createGame() {
     state.splitTokens = { consumer: 0, tambang: 0, keuangan: 0, agrikultur: 0 }
     state.economicDecks = buildEconomicDecks()
     state.actionDeck = buildActionDeck()
-    state.currentActionCards = []
+    state.currentActionCards = state.actionDeck.splice(0, state.players.length * 2)
     state.bidding = {}
     state.pendingAction = null
     state.log = ['🎮 Permainan dimulai! Masuk ke Fase Bidding.']
@@ -314,6 +314,7 @@ function createGame() {
       state.round++
       state.bidding = {}
       state.currentPlayerIndex = 0
+      state.currentActionCards = state.actionDeck.splice(0, state.players.length * 2)
     }
   }
 
@@ -337,7 +338,6 @@ function createGame() {
       })
 
       state.players = [...state.players].sort((a, b) => a.orderCard - b.orderCard)
-      state.currentActionCards = state.actionDeck.splice(0, state.players.length * 2)
       state.phase = 'action'
       state.currentPlayerIndex = 0
       state.log.push(`📋 Bidding selesai. ${sorted[0].name} menjadi urutan 1.`)

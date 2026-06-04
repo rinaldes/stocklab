@@ -50,6 +50,23 @@
         Konfirmasi Bid
       </button>
     </div>
+
+    <!-- Action Cards Preview -->
+    <div class="w-full mt-10 pt-8 border-t border-slate-800">
+      <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4">Preview Kartu Aksi Ronde Ini</h3>
+      <div class="flex gap-3 overflow-x-auto pb-2 custom-scrollbar justify-center">
+        <div
+          v-for="card in state.currentActionCards"
+          :key="card.id"
+          class="action-card shrink-0 w-[140px] h-[200px] pointer-events-none opacity-60 relative text-left"
+        >
+          <div class="absolute top-0 left-0 w-full h-1" :class="getSectorColor(card.sector)" />
+          <div class="text-[8px] font-bold text-slate-500 uppercase tracking-widest mb-1">{{ card.sector }}</div>
+          <div class="font-bold text-sm leading-tight pb-1.5 border-b border-slate-700 mb-1.5 text-slate-200">{{ card.name }}</div>
+          <div class="text-[10px] text-slate-400 leading-normal overflow-y-auto max-h-20 custom-scrollbar">{{ card.description }}</div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -64,6 +81,17 @@ const ready = ref(false)
 const bid = ref(1)
 
 const maxBid = computed(() => Math.max(0, player.value?.coins || 0))
+
+function getSectorColor(sector: string) {
+  const colors: Record<string, string> = {
+    'consumer': 'bg-blue-500',
+    'tambang': 'bg-red-500',
+    'keuangan': 'bg-yellow-500',
+    'agrikultur': 'bg-green-500',
+    'reksadana': 'bg-cyan-500'
+  }
+  return colors[sector] || 'bg-slate-500'
+}
 
 function submit() {
   if (player.value) {
