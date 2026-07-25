@@ -1,0 +1,6 @@
+{
+  "$schema": "https://www.partykit.io/schema.json",
+  "name": "bullrun",
+  "main": "party/game.ts",
+  "compatibilityDate": "2026-07-25"
+}
