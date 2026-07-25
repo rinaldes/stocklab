@@ -22,9 +22,13 @@
           </div>
         </div>
       </div>
-      <div class="flex items-center gap-2 bg-yellow-500/10 border border-yellow-500/20 px-4 py-2 rounded-xl">
+      <div
+        class="flex items-center gap-2 bg-yellow-500/10 border border-yellow-500/20 px-4 py-2 rounded-xl transition-colors"
+        :class="isTurn ? 'cursor-pointer hover:bg-yellow-500/20 select-none' : ''"
+        @click="isTurn && (revealCoins = !revealCoins)"
+      >
         <span class="text-lg">🪙</span>
-        <span class="font-black text-xl text-yellow-400">{{ isTurn ? player.coins : '?' }}</span>
+        <span class="font-black text-xl text-yellow-400">{{ isTurn && revealCoins ? player.coins : '?' }}</span>
       </div>
     </div>
 
@@ -65,7 +69,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useGame, type Sector } from '~/composables/useGame'
 
 const props = defineProps<{
@@ -76,6 +80,13 @@ const props = defineProps<{
 const { state, takeDebt, SECTOR_ORDER, SECTORS, SECTOR_META } = useGame()
 
 const isTurn = computed(() => state.currentPlayerIndex === props.index && state.phase !== 'economy' && state.phase !== 'setup')
+
+const revealCoins = ref(false)
+
+// Re-hide coins whenever it stops being this player's turn
+watch(isTurn, (turn: boolean) => {
+  if (!turn) revealCoins.value = false
+})
 
 const stockList = computed(() =>
   SECTOR_ORDER.map(s => ({

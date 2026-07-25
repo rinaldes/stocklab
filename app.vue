@@ -8,9 +8,10 @@
       <div v-else class="min-h-screen flex flex-col">
         <!-- Header -->
         <header class="bg-slate-900/80 backdrop-blur-md border-b border-slate-800 p-4 sticky top-0 z-20">
-          <div class="max-w-[1600px] mx-auto flex flex-col md:flex-row md:justify-between items-center gap-4">
-            <div class="font-black text-2xl text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-blue-500 tracking-wider flex items-center gap-3">
-              STOCKLAB
+          <div class="max-w-[1600px] mx-auto flex flex-col md:flex-row md:justify-end items-center gap-4 relative">
+            <div class="font-black text-2xl text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-blue-500 tracking-wider flex items-center gap-3 md:absolute md:left-1/2 md:-translate-x-1/2">
+              <img src="/image/logo.png" alt="Bull Run logo" class="w-9 h-9 object-contain" />
+              <span>BULLRUN</span>
               <span class="text-sm text-slate-500 font-bold bg-slate-800 px-3 py-1 rounded-full border border-slate-700">Ronde {{ state.round }}</span>
             </div>
 
@@ -45,8 +46,8 @@
           <div class="w-full xl:w-8/12 flex flex-col gap-6">
             <!-- Sector Board -->
             <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 lg:gap-4">
-              <SectorCard sec="consumer" />
-              <SectorCard sec="tambang" />
+              <SectorCard :sec="state.sectorLayout[0]" />
+              <SectorCard :sec="state.sectorLayout[1]" />
 
               <!-- Reksadana Center Card -->
               <div class="col-span-2 lg:col-span-1 glass-panel p-4 flex flex-col items-center justify-center text-center relative overflow-hidden group">
@@ -59,8 +60,8 @@
                 <div class="text-[10px] text-cyan-400/70 font-medium">(Tambang + Keuangan) / 2</div>
               </div>
 
-              <SectorCard sec="keuangan" />
-              <SectorCard sec="agrikultur" />
+              <SectorCard :sec="state.sectorLayout[2]" />
+              <SectorCard :sec="state.sectorLayout[3]" />
             </div>
 
             <!-- Phase Content -->
@@ -95,9 +96,23 @@
 </template>
 
 <script setup lang="ts">
+import { onMounted, onBeforeUnmount } from 'vue'
 import { useGame } from '~/composables/useGame'
 
 const { state, startGame, reksadanaPrice } = useGame()
+
+// Warn before a refresh/close would wipe an in-progress game.
+// The game lives only in memory, so reloading resets it. Browsers show
+// their own native "Reload site?" dialog — cancelling it aborts the refresh.
+function handleBeforeUnload(e: BeforeUnloadEvent) {
+  if (state.phase !== 'setup' && state.phase !== 'end') {
+    e.preventDefault()
+    e.returnValue = ''
+  }
+}
+
+onMounted(() => window.addEventListener('beforeunload', handleBeforeUnload))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', handleBeforeUnload))
 </script>
 
 <style>

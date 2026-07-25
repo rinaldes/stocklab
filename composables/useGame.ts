@@ -43,12 +43,14 @@ export interface GameState {
   round: number
   currentPlayerIndex: number
   players: Player[]
+  sectorLayout: Sector[]
   stockPrices: Record<Sector, number>
   splitTokens: Record<Sector, number>
   economicDecks: Record<Sector, any[]>
   actionDeck: any[]
   currentActionCards: any[]
   bidding: Record<number, number>
+  actionSkips: Record<number, boolean>
   pendingAction: any
   log: string[]
 }
@@ -138,12 +140,14 @@ function createGame() {
     round: 1,
     currentPlayerIndex: 0,
     players: [],
+    sectorLayout: [...SECTOR_ORDER],
     stockPrices: { consumer: 5, tambang: 5, keuangan: 5, agrikultur: 5 },
     splitTokens: { consumer: 0, tambang: 0, keuangan: 0, agrikultur: 0 },
     economicDecks: { consumer: [], tambang: [], keuangan: [], agrikultur: [] },
     actionDeck: [],
     currentActionCards: [],
     bidding: {},
+    actionSkips: {},
     pendingAction: null,
     log: []
   })
@@ -167,12 +171,14 @@ function createGame() {
         isBot
       }
     })
+    state.sectorLayout = shuffle(SECTOR_ORDER)
     state.stockPrices = { consumer: 5, tambang: 5, keuangan: 5, agrikultur: 5 }
     state.splitTokens = { consumer: 0, tambang: 0, keuangan: 0, agrikultur: 0 }
     state.economicDecks = buildEconomicDecks()
     state.actionDeck = buildActionDeck()
     state.currentActionCards = state.actionDeck.splice(0, state.players.length * 2)
     state.bidding = {}
+    state.actionSkips = {}
     state.pendingAction = null
     state.log = ['🎮 Permainan dimulai! Masuk ke Fase Bidding.']
   }
@@ -182,9 +188,24 @@ function createGame() {
       state.phase = 'sell'
       state.currentPlayerIndex = 0
       state.log.push('🏪 Fase Aksi selesai. Masuk ke Fase Jual.')
-    } else {
-      state.currentPlayerIndex = (state.currentPlayerIndex + 1) % state.players.length
+      return
     }
+    // Rotate to the next player, skipping anyone who used Quick Buy this round.
+    // Quick Buy grabs 2 cards in a single turn, so that player forfeits their second turn.
+    for (let i = 0; i < state.players.length; i++) {
+      state.currentPlayerIndex = (state.currentPlayerIndex + 1) % state.players.length
+      const next = state.players[state.currentPlayerIndex]
+      if (state.actionSkips[next.id]) {
+        state.actionSkips[next.id] = false
+        state.log.push(`⏭️ ${next.name} melewati giliran kedua (Quick Buy).`)
+        continue
+      }
+      return
+    }
+    // Every remaining player has already used their turns → Fase Aksi is done.
+    state.phase = 'sell'
+    state.currentPlayerIndex = 0
+    state.log.push('🏪 Fase Aksi selesai. Masuk ke Fase Jual.')
   }
 
   function advanceSellTurn() {
@@ -339,6 +360,7 @@ function createGame() {
 
       state.players = [...state.players].sort((a, b) => a.orderCard - b.orderCard)
       state.phase = 'action'
+      state.actionSkips = {}
       state.currentPlayerIndex = 0
       state.log.push(`📋 Bidding selesai. ${sorted[0].name} menjadi urutan 1.`)
     } else {
@@ -397,7 +419,9 @@ function createGame() {
       }
     })
     state.currentActionCards = state.currentActionCards.filter(c => c.id !== card.id)
-    state.log.push(`⚡ ${p.name} Quick Buy: mengambil ${selected.length} saham.`)
+    // Quick Buy uses up both of this player's action turns, so skip their second turn.
+    state.actionSkips[p.id] = true
+    state.log.push(`⚡ ${p.name} Quick Buy: mengambil ${selected.length} saham (giliran kedua dilewati).`)
     state.pendingAction = null
     advanceActionTurn()
   }
@@ -437,12 +461,16 @@ function createGame() {
     advanceActionTurn()
   }
 
-  function submitRumor(sector: string, delta: number, card: any) {
-    const steps = SECTORS[sector as Sector].steps
-    const newIdx = steps.indexOf(state.stockPrices[sector as Sector]) + delta
-    state.stockPrices[sector as Sector] = steps[newIdx]
+  function submitRumor(moves: { sector: string, delta: number }[], card: any) {
+    const parts: string[] = []
+    moves.forEach(({ sector, delta }) => {
+      const steps = SECTORS[sector as Sector].steps
+      const newIdx = steps.indexOf(state.stockPrices[sector as Sector]) + delta
+      state.stockPrices[sector as Sector] = steps[newIdx]
+      parts.push(`${SECTORS[sector as Sector].name} → ${steps[newIdx]}`)
+    })
     state.currentActionCards = state.currentActionCards.filter(c => c.id !== card.id)
-    state.log.push(`📢 ${state.players[state.currentPlayerIndex].name} Rumor: ${sector} berubah menjadi ${steps[newIdx]}.`)
+    state.log.push(`📢 ${state.players[state.currentPlayerIndex].name} Rumor: ${parts.join(', ')}.`)
     state.pendingAction = null
     advanceActionTurn()
   }
@@ -590,8 +618,17 @@ function createGame() {
               }
             })
             if (validRumors.length > 0) {
-              const choice = validRumors[Math.floor(Math.random() * validRumors.length)]
-              submitRumor(choice.sector, choice.delta, card)
+              const moves: { sector: Sector, delta: number }[] = []
+              const usedSectors = new Set<Sector>()
+              let budget = 2
+              for (const r of shuffle([...validRumors])) {
+                if (usedSectors.has(r.sector) || Math.abs(r.delta) > budget) continue
+                moves.push(r)
+                usedSectors.add(r.sector)
+                budget -= Math.abs(r.delta)
+                if (budget <= 0) break
+              }
+              submitRumor(moves, card)
             } else {
               saveAction(card)
             }

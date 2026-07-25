@@ -130,30 +130,46 @@
 
         <!-- RUMOR_FORM -->
         <template v-else-if="pa.step === 'RUMOR_FORM'">
-          <h3 class="text-2xl font-bold mb-6">Sebar Rumor</h3>
-          <select v-model="rumorSector" class="w-full p-3 bg-slate-800 border border-slate-700 rounded-lg text-white font-medium outline-none focus:border-blue-500 mb-4">
-            <option v-for="s in SECTOR_ORDER" :key="s" :value="s">{{ SECTORS[s].name }}</option>
-          </select>
-          <div class="grid grid-cols-4 gap-2 mb-4">
-            <button
-              v-for="v in [-2, -1, 1, 2]"
-              :key="v"
-              @click="rumorDelta = v"
-              class="py-3 rounded-lg font-bold border transition-colors"
-              :class="rumorDelta === v ? (v > 0 ? 'bg-green-600/30 border-green-500 text-green-400' : 'bg-red-600/30 border-red-500 text-red-400') : 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700'"
-            >
-              {{ v > 0 ? '+' + v : v }}
-            </button>
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-2xl font-bold">Sebar Rumor</h3>
+            <span class="text-sm font-bold px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300">
+              Sisa poin: <span :class="rumorPointsLeft > 0 ? 'text-blue-400' : 'text-slate-500'">{{ rumorPointsLeft }}</span>/{{ RUMOR_BUDGET }}
+            </span>
           </div>
-          <p v-if="!rumorValid" class="text-xs text-red-400 mb-4">Perubahan ini akan memicu Crash/Split (Dilarang).</p>
+          <p class="text-xs text-slate-400 mb-3">±1 = 1 poin, ±2 = 2 poin. Tiap sektor maksimal sekali per giliran.</p>
+          <table class="w-full border-collapse mb-4 text-sm">
+            <thead>
+              <tr>
+                <th class="text-left font-semibold text-slate-400 uppercase text-xs tracking-widest py-2 px-2">Sektor</th>
+                <th v-for="v in [-2, -1, 1, 2]" :key="v" class="font-semibold text-slate-400 text-xs py-2 px-1 w-14 text-center">
+                  {{ v > 0 ? '+' + v : v }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="s in SECTOR_ORDER" :key="s" class="border-t border-slate-800">
+                <td class="py-1 pr-2 font-medium text-white whitespace-nowrap">{{ SECTORS[s].name }}</td>
+                <td v-for="v in [-2, -1, 1, 2]" :key="v" class="py-1 px-1">
+                  <button
+                    :disabled="rumorCellDisabled(s, v)"
+                    @click="toggleRumorCell(s, v)"
+                    class="w-full py-2 rounded-lg font-bold border transition-colors disabled:opacity-25 disabled:cursor-not-allowed"
+                    :class="rumorCellSelected(s, v) ? (v > 0 ? 'bg-green-600/30 border-green-500 text-green-400' : 'bg-red-600/30 border-red-500 text-red-400') : 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700'"
+                  >
+                    {{ v > 0 ? '+' + v : v }}
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
           <div class="flex gap-4">
             <button @click="cancelAction" class="flex-1 btn-secondary">Batal</button>
             <button
               :disabled="!rumorValid"
-              @click="submitRumor(rumorSector, rumorDelta, pa.card)"
+              @click="submitRumor(rumorMoves, pa.card)"
               class="flex-1 btn-primary disabled:opacity-40"
             >
-              Sebarkan
+              Sebarkan{{ rumorMoves.length > 1 ? ` ${rumorMoves.length} rumor` : '' }}
             </button>
           </div>
         </template>
@@ -208,7 +224,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useGame } from '~/composables/useGame'
 
 const {
@@ -264,13 +280,39 @@ const tfFee = computed(() => {
   return tfSector.value === 'reksadana' ? currentPlayer.value.reksadana : currentPlayer.value.stocks[tfSector.value as any]
 })
 
-// Rumor
-const rumorSector = ref('consumer')
-const rumorDelta = ref(1)
-const rumorValid = computed(() => {
-  const steps = SECTORS[rumorSector.value as any].steps
-  const idx = steps.indexOf(state.stockPrices[rumorSector.value as any])
-  return idx + rumorDelta.value >= 0 && idx + rumorDelta.value < steps.length
+// Rumor — 2 poin per giliran: ±1 = 1 poin, ±2 = 2 poin, tiap sektor maks. sekali.
+const RUMOR_BUDGET = 2
+const rumorSelections = ref<Record<string, number>>({})
+const rumorPointsUsed = computed(() =>
+  (Object.values(rumorSelections.value) as number[]).reduce((sum, d) => sum + Math.abs(d), 0)
+)
+const rumorPointsLeft = computed(() => RUMOR_BUDGET - rumorPointsUsed.value)
+const rumorMoves = computed(() =>
+  (Object.entries(rumorSelections.value) as [string, number][]).map(([sector, delta]) => ({ sector, delta }))
+)
+const rumorValid = computed(() => rumorMoves.value.length > 0)
+function rumorPriceValid(sector: string, delta: number) {
+  const steps = SECTORS[sector as any].steps
+  const idx = steps.indexOf(state.stockPrices[sector as any])
+  return idx + delta >= 0 && idx + delta < steps.length
+}
+function rumorCellSelected(sector: string, delta: number) {
+  return rumorSelections.value[sector] === delta
+}
+function rumorCellDisabled(sector: string, delta: number) {
+  if (rumorCellSelected(sector, delta)) return false // izinkan batal pilih
+  if (!rumorPriceValid(sector, delta)) return true // akan memicu crash/split
+  const current = rumorSelections.value[sector]
+  const usedElsewhere = rumorPointsUsed.value - (current ? Math.abs(current) : 0)
+  return usedElsewhere + Math.abs(delta) > RUMOR_BUDGET
+}
+function toggleRumorCell(sector: string, delta: number) {
+  if (rumorSelections.value[sector] === delta) delete rumorSelections.value[sector]
+  else rumorSelections.value[sector] = delta
+}
+// Reset pilihan tiap kali form Rumor dibuka.
+watch(() => pa.value?.step, (step: string | undefined) => {
+  if (step === 'RUMOR_FORM') rumorSelections.value = {}
 })
 
 // Info Bursa

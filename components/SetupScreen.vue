@@ -7,11 +7,11 @@
       <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-purple-500/5 rounded-full blur-3xl" />
     </div>
 
-    <div class="relative z-10 text-center mb-10">
-      <h1 class="text-7xl font-black mb-4 text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-blue-400 to-purple-400 tracking-tight">
-        STOCKLAB
-      </h1>
-      <p class="text-slate-400 text-lg font-medium">Simulasi Pasar Saham Multiplayer</p>
+    <div class="relative z-10 text-center mb-10 justify-center">
+      <div class="w-full flex justify-center">
+        <img src="/image/logo2.PNG" alt="Logo" class="w-48 h-48 mb-4">
+      </div>
+     
     </div>
 
     <div class="glass-panel p-8 max-w-md w-full relative z-10 shadow-2xl">

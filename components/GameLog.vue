@@ -4,7 +4,7 @@
       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
       Log Peristiwa
     </h3>
-    <div class="overflow-y-auto flex-1 flex flex-col gap-2 pr-2 custom-scrollbar">
+    <div ref="scrollContainer" class="overflow-y-auto flex-1 flex flex-col gap-2 pr-2 custom-scrollbar">
       <TransitionGroup name="log">
         <div
           v-for="(log, i) in state.log"
@@ -15,7 +15,6 @@
           {{ log }}
         </div>
       </TransitionGroup>
-      <div ref="logEnd" />
     </div>
   </div>
 </template>
@@ -25,7 +24,7 @@ import { ref, watch, nextTick } from 'vue'
 import { useGame } from '~/composables/useGame'
 
 const { state } = useGame()
-const logEnd = ref<HTMLElement>()
+const scrollContainer = ref<HTMLElement>()
 
 function getLogColor(log: string) {
   if (log.includes('💀') || log.includes('🔴') || log.includes('CRASH')) return 'text-red-400 bg-red-500/5'
@@ -38,7 +37,8 @@ function getLogColor(log: string) {
 
 watch(() => state.log.length, async () => {
   await nextTick()
-  logEnd.value?.scrollIntoView({ behavior: 'smooth' })
+  const el = scrollContainer.value
+  if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
 })
 </script>
 
