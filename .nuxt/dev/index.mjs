@@ -5,8 +5,8 @@ import { resolve, dirname, join } from 'node:path';
 import crypto$1 from 'node:crypto';
 import { parentPort, threadId } from 'node:worker_threads';
 import { escapeHtml } from 'file:///home/rinal/Project/stocklab/node_modules/.pnpm/@vue+shared@3.5.35/node_modules/@vue/shared/dist/shared.cjs.js';
-import viteNodeEntry_mjs from 'file:///home/rinal/Project/stocklab/node_modules/.pnpm/@nuxt+vite-builder@3.21.7_magicast@0.5.3_nuxt@3.21.7_@parcel+watcher@2.5.6_@vitejs+devt_73573fae63683cb1891f63af43537588/node_modules/@nuxt/vite-builder/dist/vite-node-entry.mjs';
-import { viteNodeFetch } from 'file:///home/rinal/Project/stocklab/node_modules/.pnpm/@nuxt+vite-builder@3.21.7_magicast@0.5.3_nuxt@3.21.7_@parcel+watcher@2.5.6_@vitejs+devt_73573fae63683cb1891f63af43537588/node_modules/@nuxt/vite-builder/dist/vite-node.mjs';
+import viteNodeEntry_mjs from 'file:///home/rinal/Project/stocklab/node_modules/.pnpm/@nuxt+vite-builder@3.21.7_magicast@0.5.3_nuxt@3.21.7_@parcel+watcher@2.5.6_@vitejs+devt_d2c0996c49667fc75ab9d23c32ab813d/node_modules/@nuxt/vite-builder/dist/vite-node-entry.mjs';
+import { viteNodeFetch } from 'file:///home/rinal/Project/stocklab/node_modules/.pnpm/@nuxt+vite-builder@3.21.7_magicast@0.5.3_nuxt@3.21.7_@parcel+watcher@2.5.6_@vitejs+devt_d2c0996c49667fc75ab9d23c32ab813d/node_modules/@nuxt/vite-builder/dist/vite-node.mjs';
 import { createRenderer, getRequestDependencies, getPreloadLinks, getPrefetchLinks } from 'file:///home/rinal/Project/stocklab/node_modules/.pnpm/vue-bundle-renderer@2.2.0/node_modules/vue-bundle-renderer/dist/runtime.mjs';
 import { parseURL, withoutBase, joinURL, getQuery, withQuery, withTrailingSlash, decodePath, withLeadingSlash, withoutTrailingSlash, encodePath, joinRelativeURL } from 'file:///home/rinal/Project/stocklab/node_modules/.pnpm/ufo@1.6.4/node_modules/ufo/dist/index.mjs';
 import { renderToString } from 'file:///home/rinal/Project/stocklab/node_modules/.pnpm/vue@3.5.35/node_modules/vue/server-renderer/index.mjs';
@@ -33,7 +33,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { stringify, uneval } from 'file:///home/rinal/Project/stocklab/node_modules/.pnpm/devalue@5.8.1/node_modules/devalue/index.js';
 import { captureRawStackTrace, parseRawStackTrace } from 'file:///home/rinal/Project/stocklab/node_modules/.pnpm/errx@0.1.0/node_modules/errx/dist/index.js';
 import { isVNode, isRef, toValue } from 'file:///home/rinal/Project/stocklab/node_modules/.pnpm/vue@3.5.35/node_modules/vue/index.mjs';
-import _wH6JrtIxmaSoA8lCPWFnE9z4lQeXW6H5z3l5aymEQw from 'file:///home/rinal/Project/stocklab/node_modules/.pnpm/@nuxt+vite-builder@3.21.7_magicast@0.5.3_nuxt@3.21.7_@parcel+watcher@2.5.6_@vitejs+devt_73573fae63683cb1891f63af43537588/node_modules/@nuxt/vite-builder/dist/fix-stacktrace.mjs';
+import _wH6JrtIxmaSoA8lCPWFnE9z4lQeXW6H5z3l5aymEQw from 'file:///home/rinal/Project/stocklab/node_modules/.pnpm/@nuxt+vite-builder@3.21.7_magicast@0.5.3_nuxt@3.21.7_@parcel+watcher@2.5.6_@vitejs+devt_d2c0996c49667fc75ab9d23c32ab813d/node_modules/@nuxt/vite-builder/dist/fix-stacktrace.mjs';
 import { promises } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname as dirname$1, resolve as resolve$1 } from 'file:///home/rinal/Project/stocklab/node_modules/.pnpm/pathe@2.0.3/node_modules/pathe/dist/index.mjs';
@@ -62,7 +62,7 @@ function normalizeFsKey (item) {
   return `${prefix}-${hash}`
 }
 
-const _47home_47rinal_47Project_47stocklab_47node_modules_47_46pnpm_47_64nuxt_43nitro_45server_643_4621_467_db0_640_463_464_ioredis_645_4611_460_magicast_640_465_463_nuxt_643_4621_467__64parcel_43w_d22860a6bea10bb4464137ade3d8902d_47node_modules_47_64nuxt_47nitro_45server_47dist_47runtime_47utils_47cache_45driver_46js = defineDriver(
+const _47home_47rinal_47Project_47stocklab_47node_modules_47_46pnpm_47_64nuxt_43nitro_45server_643_4621_467_db0_640_463_464_ioredis_645_4611_460_magicast_640_465_463_nuxt_643_4621_467__64parcel_43w_7ec24d36fc5cc1c7d1de8c795e7a316a_47node_modules_47_64nuxt_47nitro_45server_47dist_47runtime_47utils_47cache_45driver_46js = defineDriver(
   /**
    * @param {{ base?: string }} opts
    */
@@ -94,7 +94,7 @@ storage.mount('/assets', assets$1);
 
 storage.mount('root', unstorage_47drivers_47fs({"driver":"fs","readOnly":true,"base":"/home/rinal/Project/stocklab","watchOptions":{"ignored":[null]}}));
 storage.mount('src', unstorage_47drivers_47fs({"driver":"fs","readOnly":true,"base":"/home/rinal/Project/stocklab/server","watchOptions":{"ignored":[null]}}));
-storage.mount('cache:nuxt:payload', _47home_47rinal_47Project_47stocklab_47node_modules_47_46pnpm_47_64nuxt_43nitro_45server_643_4621_467_db0_640_463_464_ioredis_645_4611_460_magicast_640_465_463_nuxt_643_4621_467__64parcel_43w_d22860a6bea10bb4464137ade3d8902d_47node_modules_47_64nuxt_47nitro_45server_47dist_47runtime_47utils_47cache_45driver_46js({"driver":"/home/rinal/Project/stocklab/node_modules/.pnpm/@nuxt+nitro-server@3.21.7_db0@0.3.4_ioredis@5.11.0_magicast@0.5.3_nuxt@3.21.7_@parcel+w_d22860a6bea10bb4464137ade3d8902d/node_modules/@nuxt/nitro-server/dist/runtime/utils/cache-driver.js","base":"/home/rinal/Project/stocklab/.nuxt/cache/nuxt/payload"}));
+storage.mount('cache:nuxt:payload', _47home_47rinal_47Project_47stocklab_47node_modules_47_46pnpm_47_64nuxt_43nitro_45server_643_4621_467_db0_640_463_464_ioredis_645_4611_460_magicast_640_465_463_nuxt_643_4621_467__64parcel_43w_7ec24d36fc5cc1c7d1de8c795e7a316a_47node_modules_47_64nuxt_47nitro_45server_47dist_47runtime_47utils_47cache_45driver_46js({"driver":"/home/rinal/Project/stocklab/node_modules/.pnpm/@nuxt+nitro-server@3.21.7_db0@0.3.4_ioredis@5.11.0_magicast@0.5.3_nuxt@3.21.7_@parcel+w_7ec24d36fc5cc1c7d1de8c795e7a316a/node_modules/@nuxt/nitro-server/dist/runtime/utils/cache-driver.js","base":"/home/rinal/Project/stocklab/.nuxt/cache/nuxt/payload"}));
 storage.mount('build', unstorage_47drivers_47fs({"driver":"fs","readOnly":false,"base":"/home/rinal/Project/stocklab/.nuxt"}));
 storage.mount('cache', unstorage_47drivers_47fs({"driver":"fs","readOnly":false,"base":"/home/rinal/Project/stocklab/.nuxt/cache"}));
 storage.mount('data', unstorage_47drivers_47fs({"driver":"fs","base":"/home/rinal/Project/stocklab/.data/kv"}));
@@ -692,7 +692,9 @@ const _inlineRuntimeConfig = {
       }
     }
   },
-  "public": {}
+  "public": {
+    "partyHost": "localhost:1999"
+  }
 };
 const envOptions = {
   prefix: "NITRO_",
@@ -2092,7 +2094,7 @@ if (!window.__NUXT_DEVTOOLS_TIME_METRIC__) {
 window.__NUXT_DEVTOOLS_TIME_METRIC__.appInit = Date.now()
 `;
 
-const _ZM2oTrK9KB805QnQbuKsVeiYDLG9hD191mggQSczXA = (function(nitro) {
+const _u75Oygjy3u_duECTZwnR19_1WzzP0J_HgVLu6yqGM2w = (function(nitro) {
   nitro.hooks.hook("render:html", (htmlContext) => {
     htmlContext.head.push(`<script>${script}<\/script>`);
   });
@@ -2124,7 +2126,7 @@ const asyncContext = getContext("nuxt-dev", {
 	asyncContext: true,
 	AsyncLocalStorage
 });
-const _6_96bMbMEdY5uXrZaSiYhQvKe3DVZbf4kHpd1GRbQg = (nitroApp) => {
+const _2F6zrtmc_ThlP49sFR2mGgLs5bvZK80T_PNWzKbTzk = (nitroApp) => {
 	const handler = nitroApp.h3App.handler;
 	nitroApp.h3App.handler = (event) => {
 		return asyncContext.callAsync({
@@ -2200,8 +2202,8 @@ function onConsoleLog(callback) {
 }
 
 const plugins = [
-  _ZM2oTrK9KB805QnQbuKsVeiYDLG9hD191mggQSczXA,
-_6_96bMbMEdY5uXrZaSiYhQvKe3DVZbf4kHpd1GRbQg,
+  _u75Oygjy3u_duECTZwnR19_1WzzP0J_HgVLu6yqGM2w,
+_2F6zrtmc_ThlP49sFR2mGgLs5bvZK80T_PNWzKbTzk,
 _wH6JrtIxmaSoA8lCPWFnE9z4lQeXW6H5z3l5aymEQw
 ];
 
@@ -2736,13 +2738,13 @@ async function getIslandContext(event) {
 	};
 }
 
-const _lazy_2dG7b0 = () => Promise.resolve().then(function () { return renderer; });
+const _lazy_n1pCmq = () => Promise.resolve().then(function () { return renderer; });
 
 const handlers = [
   { route: '', handler: _SpQ4Kl, lazy: false, middleware: true, method: undefined },
-  { route: '/__nuxt_error', handler: _lazy_2dG7b0, lazy: true, middleware: false, method: undefined },
+  { route: '/__nuxt_error', handler: _lazy_n1pCmq, lazy: true, middleware: false, method: undefined },
   { route: '/__nuxt_island/**', handler: handler$1, lazy: false, middleware: false, method: undefined },
-  { route: '/**', handler: _lazy_2dG7b0, lazy: true, middleware: false, method: undefined }
+  { route: '/**', handler: _lazy_n1pCmq, lazy: true, middleware: false, method: undefined }
 ];
 
 function createNitroApp() {

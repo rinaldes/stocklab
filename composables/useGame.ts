@@ -155,6 +155,67 @@ function createGame() {
   const currentPlayer = computed(() => state.players[state.currentPlayerIndex] || null)
   const reksadanaPrice = computed(() => Math.floor((state.stockPrices.tambang + state.stockPrices.keuangan) / 2))
 
+  // --- MULTIPLAYER (host-authoritative) ---
+  // Online, the room host runs this engine and is the single source of truth.
+  // Non-host clients relay their moves as "intents"; the host validates + applies
+  // them and broadcasts the whole state. Solo/hot-seat leaves `mp.enabled = false`
+  // so every action just runs locally exactly as before.
+  const mp = reactive({ enabled: false, isHost: false, mySeat: -1 })
+  let _send: ((msg: any) => void) | null = null
+
+  // Actions only the host may trigger (game start + economy resolution).
+  const HOST_ONLY = new Set(['startGame', 'prepareEconomy', 'applyEconomyEvents'])
+  // Actions valid only for the player whose turn it currently is.
+  const TURN_ACTIONS = new Set([
+    'submitBid', 'takeDebt', 'selectAction', 'cancelAction', 'saveAction',
+    'activateAction', 'submitQuickbuy', 'submitAkuisisi', 'submitTradingFee',
+    'submitRumor', 'submitInfoBursa', 'closeInfoBursa', 'sellStock', 'passSell',
+    'updatePending',
+  ])
+
+  function snapshotState() {
+    // GameState is pure JSON data, so a structural clone detaches it from the
+    // reactive proxy and is safe to send over the wire.
+    return JSON.parse(JSON.stringify(state))
+  }
+  function broadcastState() {
+    _send?.({ t: 'state', state: snapshotState() })
+  }
+  function applyRemoteState(snap: any) {
+    // Replace top-level keys wholesale; assigning plain values into the reactive
+    // root re-wraps them, so the board stays reactive.
+    for (const k of Object.keys(snap)) (state as any)[k] = snap[k]
+  }
+
+  // Whether *this* client may act right now (drives UI gating).
+  const canAct = computed(() => {
+    if (!mp.enabled) return true // hot-seat: the one screen may always act
+    if (state.phase === 'economy') return mp.isHost
+    const cur = currentPlayer.value
+    if (!cur || cur.isBot) return false // bot turns are driven by the host
+    return cur.id === mp.mySeat
+  })
+  const mpEnabled = computed(() => mp.enabled)
+  const isHost = computed(() => mp.isHost)
+  const mySeat = computed(() => mp.mySeat)
+
+  function enableMultiplayer(opts: { isHost: boolean; mySeat: number; send: (m: any) => void }) {
+    mp.enabled = true
+    mp.isHost = opts.isHost
+    mp.mySeat = opts.mySeat
+    _send = opts.send
+  }
+  function setHost(next: boolean) {
+    mp.isHost = next
+    if (next) broadcastState() // a freshly promoted host re-asserts the truth
+  }
+  function disableMultiplayer() {
+    mp.enabled = false
+    mp.isHost = false
+    mp.mySeat = -1
+    _send = null
+  }
+
   function startGame(playersSetup: { name: string, isBot?: boolean }[] | string[]) {
     _cardId = 0
     state.phase = 'bidding'
@@ -520,6 +581,8 @@ function createGame() {
 
   let botRunning = false
   async function handleBotTurn() {
+    // Online, only the host drives bots (and only the host owns the truth).
+    if (mp.enabled && !mp.isHost) return
     if (botRunning) return
     const p = currentPlayer.value
     if (!p || !p.isBot || state.phase === 'setup' || state.phase === 'end' || state.phase === 'economy') return
@@ -674,28 +737,69 @@ function createGame() {
     { immediate: true }
   )
 
+  // Raw (local-only) actions, keyed by name so the host can replay relayed intents.
+  const rawActions: Record<string, (...a: any[]) => any> = {
+    startGame, submitBid, takeDebt, selectAction, cancelAction, updatePending,
+    saveAction, activateAction, submitQuickbuy, submitAkuisisi, submitTradingFee,
+    submitRumor, submitInfoBursa, closeInfoBursa, sellStock, passSell,
+    prepareEconomy, applyEconomyEvents,
+  }
+
+  // Host: apply a validated intent relayed from a non-host player.
+  // `from` is the sender's seat, which equals their player.id.
+  function handleHostIntent(from: number, action: string, args: any[]) {
+    if (!mp.isHost) return
+    if (HOST_ONLY.has(action)) return // clients may never start / resolve economy
+    if (TURN_ACTIONS.has(action)) {
+      const cur = currentPlayer.value
+      if (!cur || cur.isBot || cur.id !== from) return // not this player's turn
+    }
+    if (action === 'takeDebt' && args[0] !== from) return // may only borrow for yourself
+    const fn = rawActions[action]
+    if (typeof fn === 'function') fn(...args) // deep watcher below broadcasts the result
+  }
+
+  // Wrap each action: on a non-host client relay it as an intent; otherwise run it
+  // locally (solo, or host — where the deep watcher broadcasts the new state).
+  function makeNetworked(name: string, fn: (...a: any[]) => any) {
+    return (...args: any[]) => {
+      if (mp.enabled && !mp.isHost) {
+        if (HOST_ONLY.has(name)) return
+        _send?.({ t: 'intent', action: name, args })
+        return
+      }
+      return fn(...args)
+    }
+  }
+  const net: Record<string, (...a: any[]) => any> = {}
+  for (const [name, fn] of Object.entries(rawActions)) net[name] = makeNetworked(name, fn)
+
+  // Host: rebroadcast the full board after any mutation. Vue coalesces multiple
+  // synchronous mutations within a tick into one flush, so this sends once per move.
+  watch(
+    state,
+    () => {
+      if (mp.enabled && mp.isHost) broadcastState()
+    },
+    { deep: true, flush: 'post' }
+  )
+
   return {
     state,
     currentPlayer,
     reksadanaPrice,
-    startGame,
-    submitBid,
-    takeDebt,
-    selectAction,
-    cancelAction,
-    updatePending,
-    saveAction,
-    activateAction,
-    submitQuickbuy,
-    submitAkuisisi,
-    submitTradingFee,
-    submitRumor,
-    submitInfoBursa,
-    closeInfoBursa,
-    sellStock,
-    passSell,
-    prepareEconomy,
-    applyEconomyEvents,
+    ...net,
+    // multiplayer surface (consumed by useRoom + UI gating)
+    canAct,
+    mpEnabled,
+    isHost,
+    mySeat,
+    enableMultiplayer,
+    disableMultiplayer,
+    setHost,
+    applyRemoteState,
+    handleHostIntent,
+    broadcastState,
     SECTOR_ORDER,
     SECTORS,
     SECTOR_META,

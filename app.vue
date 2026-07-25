@@ -1,7 +1,9 @@
 <template>
   <div class="min-h-screen bg-slate-950 text-slate-200 font-sans selection:bg-blue-500/30">
     <Transition name="fade" mode="out-in">
-      <SetupScreen v-if="state.phase === 'setup'" @start="startGame" />
+      <LobbyScreen v-if="state.phase === 'setup' && onlineMode" @back="exitOnline" />
+
+      <SetupScreen v-else-if="state.phase === 'setup'" @start="startGame" @online="onlineMode = true" />
 
       <EndScreen v-else-if="state.phase === 'end'" />
 
@@ -40,6 +42,18 @@
           </div>
         </header>
 
+        <!-- Online status / turn banner -->
+        <div
+          v-if="mpEnabled"
+          class="border-b px-4 py-2.5 text-sm font-bold flex items-center justify-center gap-3 relative"
+          :class="canAct ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-slate-900/60 border-slate-800 text-slate-400'"
+        >
+          <span class="absolute left-4 text-xs font-mono text-slate-500 hidden sm:block">Room {{ room.roomCode.value }}</span>
+          <template v-if="canAct">🎯 Giliran kamu — silakan bergerak!</template>
+          <template v-else><span class="animate-pulse">⏳ Menunggu giliran {{ turnName }}…</span></template>
+          <button @click="exitOnline" class="absolute right-4 text-xs text-slate-500 hover:text-red-400 transition-colors font-medium">Keluar</button>
+        </div>
+
         <!-- Main Content -->
         <main class="flex-1 flex flex-col xl:flex-row p-4 gap-6 overflow-hidden max-w-[1600px] w-full mx-auto">
           <!-- Left Panel -->
@@ -65,7 +79,7 @@
             </div>
 
             <!-- Phase Content -->
-            <div class="flex-1 min-h-[300px]">
+            <div class="flex-1 min-h-[300px] transition-opacity" :class="gate">
               <Transition name="slide-up" mode="out-in">
                 <PhaseBidding v-if="state.phase === 'bidding'" />
                 <PhaseAction v-else-if="state.phase === 'action'" />
@@ -77,7 +91,7 @@
 
           <!-- Right Panel -->
           <div class="w-full xl:w-4/12 flex flex-col gap-6">
-            <div class="flex flex-col gap-3">
+            <div class="flex flex-col gap-3 transition-opacity" :class="gate">
               <PlayerCard
                 v-for="(p, i) in state.players"
                 :key="p.id"
@@ -96,10 +110,23 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount } from 'vue'
+import { onMounted, onBeforeUnmount, ref, computed } from 'vue'
 import { useGame } from '~/composables/useGame'
+import { useRoom } from '~/composables/useRoom'
 
-const { state, startGame, reksadanaPrice } = useGame()
+const { state, startGame, reksadanaPrice, canAct, mpEnabled, currentPlayer } = useGame()
+const room = useRoom()
+
+// Toggles the lobby (online) vs. the local hot-seat setup screen.
+const onlineMode = ref(false)
+function exitOnline() {
+  room.leaveRoom()
+  onlineMode.value = false
+}
+
+// Whose turn is it, and may this client interact right now?
+const turnName = computed(() => currentPlayer.value?.name || '')
+const gate = computed(() => (mpEnabled.value && !canAct.value ? 'pointer-events-none opacity-60 select-none' : ''))
 
 // Warn before a refresh/close would wipe an in-progress game.
 // The game lives only in memory, so reloading resets it. Browsers show

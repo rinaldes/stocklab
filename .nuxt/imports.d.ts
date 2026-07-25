@@ -29,4 +29,5 @@ export { requestIdleCallback, cancelIdleCallback } from '#app/compat/idle-callba
 export { setInterval } from '#app/compat/interval';
 export { defineLazyHydrationComponent } from '#app/composables/lazy-hydration';
 export { SECTOR_ORDER, SECTORS, SECTOR_META, useGame, Sector, SectorDef, Player, GameState } from '../composables/useGame';
-export { useNuxtDevTools } from '../node_modules/.pnpm/@nuxt+devtools@4.0.0-alpha.7_crossws@0.4.5_srvx@0.11.16__db0@0.3.4_ioredis@5.11.0_vite@_4f995710344b50d9c11eb488e8fd1651/node_modules/@nuxt/devtools/dist/runtime/use-nuxt-devtools';
+export { useRoom, RoomMember } from '../composables/useRoom';
+export { useNuxtDevTools } from '../node_modules/.pnpm/@nuxt+devtools@4.0.0-alpha.9_cac@7.0.0_crossws@0.4.10_srvx@0.11.16__db0@0.3.4_devframe@_0ced10b75f86b08b590dbfd9e3735124/node_modules/@nuxt/devtools/dist/runtime/use-nuxt-devtools';

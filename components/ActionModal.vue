@@ -3,7 +3,7 @@
     <div 
       v-if="state.pendingAction" 
       class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-      :class="currentPlayer?.isBot && state.phase !== 'economy' ? 'pointer-events-none' : ''"
+      :class="(currentPlayer?.isBot && state.phase !== 'economy') || (mpEnabled && !canAct) ? 'pointer-events-none' : ''"
     >
       <div class="bg-slate-900 p-8 rounded-3xl max-w-lg w-full border border-slate-700 shadow-2xl animate-scale-in">
 
@@ -231,6 +231,7 @@ const {
   state, currentPlayer, cancelAction, saveAction, activateAction,
   submitQuickbuy, submitAkuisisi, submitTradingFee, submitRumor,
   submitInfoBursa, closeInfoBursa, applyEconomyEvents,
+  canAct, mpEnabled,
   SECTOR_ORDER, SECTORS, SECTOR_META
 } = useGame()
 

@@ -65,6 +65,13 @@
       >
         MULAI PERMAINAN
       </button>
+
+      <button
+        @click="$emit('online')"
+        class="w-full mt-3 py-3.5 rounded-xl border border-blue-500/40 text-blue-300 font-bold hover:bg-blue-500/10 transition-colors flex items-center justify-center gap-2"
+      >
+        <span>🌐</span> Main Online (Buat / Gabung Room)
+      </button>
     </div>
   </div>
 </template>
@@ -72,7 +79,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-defineEmits(['start'])
+defineEmits(['start', 'online'])
 
 interface PlayerSetup {
   name: string
